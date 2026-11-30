@@ -223,6 +223,35 @@ jobs:
           echo "::group::Self-heal report"
           cat self_heal.json
           echo "::endgroup::"
+# Remove deprecated package attribute after AndroidForge self-heal
+      - name: Fix Android Manifest package attribute
+        run: |
+          ROOT="${{ steps.extract.outputs.project_root }}"
+
+          python3 - "$ROOT" <<'PY'
+          import sys
+          import re
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          manifests = list(root.rglob("src/main/AndroidManifest.xml"))
+
+          for manifest in manifests:
+              content = manifest.read_text(encoding="utf-8")
+              fixed = re.sub(
+                  r'(<manifest\b[^>]*?)\s+package\s*=\s*["\'][^"\']*["\']',
+                  r'\1',
+                  content,
+                  count=1
+              )
+              if fixed != content:
+                  manifest.write_text(fixed, encoding="utf-8")
+                  print("Removed deprecated package attribute:", manifest)
+              else:
+                  print("No package attribute found:", manifest)
+
+          print("Manifest cleanup completed.")
+          PY
 
       # ---------------------------------------------------------------------
       # Step 5: Switch JAVA_HOME to the detected JDK version
